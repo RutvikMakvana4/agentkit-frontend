@@ -1,12 +1,8 @@
-import { PlaySquare } from "lucide-react";
-import { ComingNext } from "@/components/layout/coming-next";
+import { PlaygroundView } from "@/components/playground/playground-view";
+import { getAgents } from "@/lib/mock-data";
 
-export default function PlaygroundPage() {
-  return (
-    <ComingNext
-      icon={PlaySquare}
-      title="Agent playground"
-      description="Chat with an agent and watch its tool calls stream in, side by side."
-    />
-  );
+export default async function PlaygroundPage() {
+  const agents = await getAgents();
+
+  return <PlaygroundView agents={agents} />;
 }
