@@ -1,0 +1,153 @@
+import type { Agent, Tool, Execution, ApiKey } from "@/lib/types";
+
+export const MOCK_TOOLS: Tool[] = [
+  {
+    id: "tool_getOrder",
+    name: "getOrder",
+    description: "Get order details by order ID",
+    permission: "read",
+    parameters: [{ name: "orderId", type: "string", required: true }],
+  },
+  {
+    id: "tool_searchProducts",
+    name: "searchProducts",
+    description: "Search products by name, category, or price range",
+    permission: "read",
+    parameters: [{ name: "query", type: "string", required: true }],
+  },
+  {
+    id: "tool_createSupportTicket",
+    name: "createSupportTicket",
+    description: "Create a support ticket for an order issue",
+    permission: "write",
+    parameters: [
+      { name: "orderId", type: "string", required: true },
+      { name: "issue", type: "string", required: true },
+    ],
+  },
+  {
+    id: "tool_requestRefund",
+    name: "requestRefund",
+    description: "Request a refund for an order",
+    permission: "write",
+    parameters: [{ name: "orderId", type: "string", required: true }],
+  },
+];
+
+export const MOCK_AGENTS: Agent[] = [
+  {
+    id: "agent_customer_support",
+    name: "Customer Support Agent",
+    description: "Handles order status and support ticket questions",
+    instructions: "You are a helpful customer support agent.",
+    model: "gpt-4.1-mini",
+    temperature: 0.3,
+    status: "active",
+    tools: [{ toolId: "tool_getOrder", toolName: "getOrder" }],
+    createdAt: "2026-07-01T10:00:00Z",
+    updatedAt: "2026-07-20T09:30:00Z",
+  },
+  {
+    id: "agent_ecommerce",
+    name: "E-commerce Assistant",
+    description: "Helps shoppers find and order products",
+    instructions: "You help users find products and manage their cart.",
+    model: "gpt-4.1",
+    temperature: 0.5,
+    status: "active",
+    tools: [
+      { toolId: "tool_searchProducts", toolName: "searchProducts" },
+      { toolId: "tool_getOrder", toolName: "getOrder" },
+    ],
+    createdAt: "2026-07-05T10:00:00Z",
+    updatedAt: "2026-07-18T09:30:00Z",
+  },
+  {
+    id: "agent_internal",
+    name: "Internal Business Assistant",
+    description: "Answers questions about employees, sales, and projects",
+    instructions: "You summarize internal business data for the team.",
+    model: "gpt-4o-mini",
+    temperature: 0.2,
+    status: "inactive",
+    tools: [],
+    createdAt: "2026-06-20T10:00:00Z",
+    updatedAt: "2026-06-20T10:00:00Z",
+  },
+];
+
+export const MOCK_EXECUTIONS: Execution[] = [
+  {
+    id: "exec_1",
+    agentId: "agent_customer_support",
+    agentName: "Customer Support Agent",
+    status: "success",
+    input: "Where is order #123?",
+    output: "Your order #123 has been shipped.",
+    latencyMs: 1240,
+    tokens: 342,
+    toolCalls: [
+      {
+        id: "call_1",
+        name: "getOrder",
+        arguments: { orderId: "123" },
+        result: { status: "shipped" },
+        durationMs: 142,
+        status: "success",
+      },
+    ],
+    createdAt: "2026-07-22T14:00:00Z",
+  },
+];
+
+export const MOCK_API_KEYS: ApiKey[] = [
+  {
+    id: "key_1",
+    agentId: "agent_customer_support",
+    agentName: "Customer Support Agent",
+    label: "Production",
+    keyPreview: "ak_live_••••••••wq2p",
+    createdAt: "2026-07-01T10:00:00Z",
+    lastUsedAt: "2026-07-22T14:00:00Z",
+  },
+];
+
+// --- API-shaped async wrappers ---------------------------------------------
+// Swap the body of each function for a real `fetch` call to agentkit-backend
+// once it's ready. Signatures are designed to stay the same.
+
+function delay<T>(value: T, ms = 250): Promise<T> {
+  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
+}
+
+export async function getAgents(): Promise<Agent[]> {
+  return delay(MOCK_AGENTS);
+}
+
+export async function getAgent(id: string): Promise<Agent | undefined> {
+  return delay(MOCK_AGENTS.find((a) => a.id === id));
+}
+
+export async function getTools(): Promise<Tool[]> {
+  return delay(MOCK_TOOLS);
+}
+
+export async function createAgent(
+  input: Omit<Agent, "id" | "createdAt" | "updatedAt">,
+): Promise<Agent> {
+  const agent: Agent = {
+    ...input,
+    id: `agent_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  return delay(agent, 400);
+}
+
+export async function getExecutions(): Promise<Execution[]> {
+  return delay(MOCK_EXECUTIONS);
+}
+
+export async function getApiKeys(): Promise<ApiKey[]> {
+  return delay(MOCK_API_KEYS);
+}
