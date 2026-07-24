@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { NAV_ITEMS } from "@/lib/nav";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/layout/back-button";
 
 export function Header({
   onMenuClick,
@@ -17,9 +18,10 @@ export function Header({
     NAV_ITEMS.find(
       (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
     ) ?? NAV_ITEMS[0];
+  const isSubPage = pathname !== current.href;
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 sm:px-6">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4 sm:px-6">
       <Button
         variant="ghost"
         size="icon"
@@ -30,8 +32,10 @@ export function Header({
         <Menu className="size-4" />
       </Button>
 
+      {isSubPage && <BackButton fallbackHref={current.href} />}
+
       <div className="min-w-0">
-        <h1 className="truncate text-sm font-medium text-foreground">
+        <h1 className="truncate text-base font-semibold text-foreground">
           {current.label}
         </h1>
         <p className="hidden truncate text-xs text-muted-foreground sm:block">
