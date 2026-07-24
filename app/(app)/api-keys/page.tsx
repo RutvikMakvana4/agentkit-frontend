@@ -1,12 +1,8 @@
-import { KeyRound } from "lucide-react";
-import { ComingNext } from "@/components/layout/coming-next";
+import { ApiKeysView } from "@/components/api-keys/api-keys-view";
+import { getAgents, getApiKeys } from "@/lib/mock-data";
 
-export default function ApiKeysPage() {
-  return (
-    <ComingNext
-      icon={KeyRound}
-      title="API keys"
-      description="Generate and revoke keys for calling your deployed agents."
-    />
-  );
+export default async function ApiKeysPage() {
+  const [agents, keys] = await Promise.all([getAgents(), getApiKeys()]);
+
+  return <ApiKeysView agents={agents} initialKeys={keys} />;
 }

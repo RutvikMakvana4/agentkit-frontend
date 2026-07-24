@@ -1,13 +1,46 @@
-import { Bot, Activity, CheckCircle2, Timer } from "lucide-react";
+import Link from "next/link";
+import { Bot, Activity, CheckCircle2, Timer, ArrowRight } from "lucide-react";
+import { StatusDot } from "@/components/agents/status-dot";
+import { ExecutionStatusBadge } from "@/components/executions/execution-status-badge";
+import { getAgents, getExecutions } from "@/lib/mock-data";
 
-const stats = [
-  { label: "Agents", value: "3", icon: Bot },
-  { label: "Total runs", value: "1,248", icon: Activity },
-  { label: "Success rate", value: "98.4%", icon: CheckCircle2 },
-  { label: "Avg latency", value: "1.24s", icon: Timer },
-];
+export default async function DashboardPage() {
+  const [agents, executions] = await Promise.all([
+    getAgents(),
+    getExecutions(),
+  ]);
 
-export default function DashboardPage() {
+  const successCount = executions.filter((e) => e.status === "success").length;
+  const successRate =
+    executions.length === 0 ? 0 : (successCount / executions.length) * 100;
+  const avgLatencyMs =
+    executions.length === 0
+      ? 0
+      : executions.reduce((sum, e) => sum + e.latencyMs, 0) / executions.length;
+
+  const stats = [
+    { label: "Agents", value: String(agents.length), icon: Bot },
+    {
+      label: "Total runs",
+      value: executions.length.toLocaleString(),
+      icon: Activity,
+    },
+    {
+      label: "Success rate",
+      value: executions.length === 0 ? "—" : `${successRate.toFixed(1)}%`,
+      icon: CheckCircle2,
+    },
+    {
+      label: "Avg latency",
+      value:
+        executions.length === 0 ? "—" : `${(avgLatencyMs / 1000).toFixed(2)}s`,
+      icon: Timer,
+    },
+  ];
+
+  const recentAgents = agents.slice(0, 4);
+  const recentExecutions = executions.slice(0, 4);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -30,21 +63,72 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h3 className="text-sm font-medium text-foreground">
-            Recent agents
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Wired up once the agents list ships next.
-          </p>
+        <div className="rounded-xl border border-border bg-card">
+          <div className="flex items-center justify-between border-b border-border p-4">
+            <h3 className="text-sm font-medium text-foreground">
+              Recent agents
+            </h3>
+            <Link
+              href="/agents"
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              View all <ArrowRight className="size-3" />
+            </Link>
+          </div>
+          {recentAgents.length === 0 ? (
+            <p className="p-4 text-xs text-muted-foreground">No agents yet.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {recentAgents.map((agent) => (
+                <li key={agent.id}>
+                  <Link
+                    href={`/agents/${agent.id}`}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-accent/40"
+                  >
+                    <span className="truncate text-sm text-foreground">
+                      {agent.name}
+                    </span>
+                    <StatusDot status={agent.status} className="shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div className="rounded-xl border border-border bg-card p-4">
-          <h3 className="text-sm font-medium text-foreground">
-            Recent executions
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Wired up once execution tracing ships.
-          </p>
+
+        <div className="rounded-xl border border-border bg-card">
+          <div className="flex items-center justify-between border-b border-border p-4">
+            <h3 className="text-sm font-medium text-foreground">
+              Recent executions
+            </h3>
+            <Link
+              href="/executions"
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              View all <ArrowRight className="size-3" />
+            </Link>
+          </div>
+          {recentExecutions.length === 0 ? (
+            <p className="p-4 text-xs text-muted-foreground">
+              No executions yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {recentExecutions.map((execution) => (
+                <li key={execution.id}>
+                  <Link
+                    href={`/executions/${execution.id}`}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-accent/40"
+                  >
+                    <span className="truncate text-sm text-foreground">
+                      {execution.agentName}
+                    </span>
+                    <ExecutionStatusBadge status={execution.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

@@ -83,7 +83,8 @@ export const MOCK_EXECUTIONS: Execution[] = [
     agentName: "Customer Support Agent",
     status: "success",
     input: "Where is order #123?",
-    output: "Your order #123 has been shipped.",
+    output:
+      "Your order #123 has been shipped and is expected to arrive on July 25.",
     latencyMs: 1240,
     tokens: 342,
     toolCalls: [
@@ -91,12 +92,73 @@ export const MOCK_EXECUTIONS: Execution[] = [
         id: "call_1",
         name: "getOrder",
         arguments: { orderId: "123" },
-        result: { status: "shipped" },
+        result: { status: "shipped", estimatedDelivery: "2026-07-25" },
         durationMs: 142,
         status: "success",
       },
     ],
     createdAt: "2026-07-22T14:00:00Z",
+  },
+  {
+    id: "exec_2",
+    agentId: "agent_ecommerce",
+    agentName: "E-commerce Assistant",
+    status: "success",
+    input: "Find me a black running shoe under $100",
+    output: "I found the Trail Runner Pro — it's a great match and in stock.",
+    latencyMs: 980,
+    tokens: 288,
+    toolCalls: [
+      {
+        id: "call_2",
+        name: "searchProducts",
+        arguments: { query: "black running shoe", maxPrice: 100 },
+        result: { results: 3, topMatch: "Trail Runner Pro" },
+        durationMs: 210,
+        status: "success",
+      },
+    ],
+    createdAt: "2026-07-22T11:20:00Z",
+  },
+  {
+    id: "exec_3",
+    agentId: "agent_customer_support",
+    agentName: "Customer Support Agent",
+    status: "error",
+    input: "Refund order #998, it never arrived",
+    latencyMs: 610,
+    tokens: 154,
+    toolCalls: [
+      {
+        id: "call_3",
+        name: "requestRefund",
+        arguments: { orderId: "998" },
+        durationMs: 480,
+        status: "error",
+      },
+    ],
+    createdAt: "2026-07-21T18:42:00Z",
+  },
+  {
+    id: "exec_4",
+    agentId: "agent_ecommerce",
+    agentName: "E-commerce Assistant",
+    status: "success",
+    input: "What's the status of order 456?",
+    output: "Order #456 is out for delivery today.",
+    latencyMs: 890,
+    tokens: 201,
+    toolCalls: [
+      {
+        id: "call_4",
+        name: "getOrder",
+        arguments: { orderId: "456" },
+        result: { status: "out_for_delivery" },
+        durationMs: 133,
+        status: "success",
+      },
+    ],
+    createdAt: "2026-07-20T09:05:00Z",
   },
 ];
 
@@ -148,6 +210,40 @@ export async function getExecutions(): Promise<Execution[]> {
   return delay(MOCK_EXECUTIONS);
 }
 
+export async function getExecution(
+  id: string,
+): Promise<Execution | undefined> {
+  return delay(MOCK_EXECUTIONS.find((e) => e.id === id));
+}
+
 export async function getApiKeys(): Promise<ApiKey[]> {
   return delay(MOCK_API_KEYS);
+}
+
+function randomKeySuffix() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+/** Returns the full raw key once — callers must show/copy it immediately, it can't be retrieved again. */
+export async function createApiKey(input: {
+  agentId: string;
+  agentName: string;
+  label: string;
+}): Promise<{ apiKey: ApiKey; rawKey: string }> {
+  const suffix = randomKeySuffix();
+  const rawKey = `ak_live_${suffix}${randomKeySuffix()}`;
+  const apiKey: ApiKey = {
+    id: `key_${Date.now()}`,
+    agentId: input.agentId,
+    agentName: input.agentName,
+    label: input.label,
+    keyPreview: `ak_live_${"•".repeat(8)}${suffix.slice(-4)}`,
+    createdAt: new Date().toISOString(),
+  };
+  return delay({ apiKey, rawKey }, 400);
+}
+
+export async function revokeApiKey(id: string): Promise<void> {
+  void id; // real impl: DELETE /api/api-keys/:id
+  await delay(undefined, 300);
 }
