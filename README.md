@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# agentkit-frontend
 
-## Getting Started
+Developer dashboard for [AgentKit](../README.md) — connect an existing Node.js
+backend, turn its APIs into AI tools, and manage the agents that use them.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router, Turbopack) + React 19 + TypeScript
+- Tailwind CSS v4, shadcn (`base-nova` style, `@base-ui/react` primitives)
+- Lucide React icons
+
+## Getting started
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) — it redirects to `/dashboard`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Current status
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The UI is fully built against **mock data** in `lib/mock-data.ts` — every
+page works end-to-end without a running backend. Once `agentkit-backend` is
+up, point the app at it:
 
-## Learn More
+```bash
+# .env.local
+NEXT_PUBLIC_API_URL="http://localhost:5000/api"
+```
 
-To learn more about Next.js, take a look at the following resources:
+...then replace the bodies of the functions in `lib/mock-data.ts` (`getAgents`,
+`createAgent`, etc.) with real `fetch` calls. Every function's signature is
+already shaped like the real API response, so callers don't need to change.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The playground's live execution trace works the same way: `lib/playground-simulator.ts`
+yields the exact SSE event sequence (`agent_started`, `tool_started`,
+`tool_completed`, `message_delta`, `agent_completed`) the real
+`GET /api/agents/:id/chat/stream` endpoint will produce. Swap its internals
+for a real `EventSource`/stream reader when that endpoint exists.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pages
 
-## Deploy on Vercel
+| Route               | Description                                         |
+| ------------------- | --------------------------------------------------- |
+| `/dashboard`        | Stats + recent agents/executions                    |
+| `/agents`           | Agent list                                          |
+| `/agents/new`       | 4-step agent creation wizard                        |
+| `/agents/[id]`      | Agent detail — edit / activate-deactivate / delete  |
+| `/agents/[id]/edit` | Edit wizard (reuses the creation wizard)            |
+| `/playground`       | Chat with an agent, live execution trace            |
+| `/executions`       | Execution history table                             |
+| `/executions/[id]`  | Execution detail — reuses the playground's trace UI |
+| `/api-keys`         | Generate/revoke API keys (reveal-once pattern)      |
+| `/settings`         | Workspace + backend connection settings             |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/(app)/       Route group — every page here gets the sidebar/header shell
+components/ui/   Base primitives (button, card, table, select, ...)
+components/      Feature components, grouped by domain (agents, playground, ...)
+lib/             Types, mock data, and the playground event simulator
+```
+
+## Known limitations (mock-data stage)
+
+- No auth — every page is unauthenticated.
+- `lib/mock-data.ts` mutates an in-memory array, so create/edit/delete only
+  persist for the life of the dev server process.
+- API keys are mock-generated locally; there's no real hashing/storage yet.

@@ -1,3 +1,5 @@
+import type { Agent } from "@/lib/types";
+
 export interface AgentDraft {
   name: string;
   description: string;
@@ -15,3 +17,14 @@ export const EMPTY_DRAFT: AgentDraft = {
   temperature: 0.3,
   toolIds: [],
 };
+
+export function draftFromAgent(agent: Agent): AgentDraft {
+  return {
+    name: agent.name,
+    description: agent.description,
+    instructions: agent.instructions,
+    model: agent.model,
+    temperature: agent.temperature,
+    toolIds: agent.tools.map((t) => t.toolId),
+  };
+}

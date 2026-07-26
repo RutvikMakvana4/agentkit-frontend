@@ -11,7 +11,7 @@ import { StepBehavior } from "@/components/agents/builder/step-behavior";
 import { StepTools } from "@/components/agents/builder/step-tools";
 import { StepReview } from "@/components/agents/builder/step-review";
 import { EMPTY_DRAFT, type AgentDraft } from "@/components/agents/builder/types";
-import { createAgent } from "@/lib/mock-data";
+import { createAgent, updateAgent } from "@/lib/mock-data";
 import type { Tool } from "@/lib/types";
 
 const STEPS: Step[] = [
@@ -21,10 +21,20 @@ const STEPS: Step[] = [
   { key: "review", label: "Review" },
 ];
 
-export function AgentBuilder({ tools }: { tools: Tool[] }) {
+export function AgentBuilder({
+  tools,
+  mode = "create",
+  agentId,
+  initialDraft,
+}: {
+  tools: Tool[];
+  mode?: "create" | "edit";
+  agentId?: string;
+  initialDraft?: AgentDraft;
+}) {
   const router = useRouter();
   const [stepIndex, setStepIndex] = useState(0);
-  const [draft, setDraft] = useState<AgentDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<AgentDraft>(initialDraft ?? EMPTY_DRAFT);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -41,16 +51,22 @@ export function AgentBuilder({ tools }: { tools: Tool[] }) {
       .filter((t) => draft.toolIds.includes(t.id))
       .map((t) => ({ toolId: t.id, toolName: t.name }));
 
-    const agent = await createAgent({
+    const payload = {
       name: draft.name,
       description: draft.description,
       instructions: draft.instructions,
       model: draft.model,
       temperature: draft.temperature,
-      status: "active",
       tools: toolNames,
-    });
+    };
 
+    if (mode === "edit" && agentId) {
+      await updateAgent(agentId, payload);
+      router.push(`/agents/${agentId}`);
+      return;
+    }
+
+    const agent = await createAgent({ ...payload, status: "active" });
     router.push(`/agents/${agent.id}`);
   }
 
@@ -86,7 +102,7 @@ export function AgentBuilder({ tools }: { tools: Tool[] }) {
         {isLastStep ? (
           <Button onClick={handleSubmit} disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-            Create agent
+            {mode === "edit" ? "Save changes" : "Create agent"}
           </Button>
         ) : (
           <Button

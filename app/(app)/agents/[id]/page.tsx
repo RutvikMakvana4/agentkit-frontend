@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusDot } from "@/components/agents/status-dot";
+import { AgentActions } from "@/components/agents/agent-actions";
 import { getAgent } from "@/lib/mock-data";
 
 export default async function AgentDetailPage({
@@ -21,16 +22,19 @@ export default async function AgentDetailPage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-medium text-foreground">
-            {agent.name}
-          </h2>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-lg font-medium text-foreground">
+              {agent.name}
+            </h2>
+            <StatusDot status={agent.status} />
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {agent.description}
           </p>
         </div>
-        <StatusDot status={agent.status} />
+        <AgentActions agent={agent} />
       </div>
 
       <Card>

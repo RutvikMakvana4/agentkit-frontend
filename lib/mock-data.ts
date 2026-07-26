@@ -203,7 +203,38 @@ export async function createAgent(
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+  MOCK_AGENTS.unshift(agent);
   return delay(agent, 400);
+}
+
+export async function updateAgent(
+  id: string,
+  patch: Partial<Omit<Agent, "id" | "createdAt" | "updatedAt">>,
+): Promise<Agent | undefined> {
+  const index = MOCK_AGENTS.findIndex((a) => a.id === id);
+  if (index === -1) return delay(undefined, 300);
+
+  const updated: Agent = {
+    ...MOCK_AGENTS[index],
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  MOCK_AGENTS[index] = updated;
+  return delay(updated, 400);
+}
+
+export async function toggleAgentStatus(id: string): Promise<Agent | undefined> {
+  const agent = MOCK_AGENTS.find((a) => a.id === id);
+  if (!agent) return delay(undefined, 200);
+  return updateAgent(id, {
+    status: agent.status === "active" ? "inactive" : "active",
+  });
+}
+
+export async function deleteAgent(id: string): Promise<void> {
+  const index = MOCK_AGENTS.findIndex((a) => a.id === id);
+  if (index !== -1) MOCK_AGENTS.splice(index, 1);
+  await delay(undefined, 300);
 }
 
 export async function getExecutions(): Promise<Execution[]> {
