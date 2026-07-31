@@ -21,6 +21,39 @@ export interface ProjectConnectionSnapshot {
   lastSeenAt?: string | null;
 }
 
+export interface JsonSchema {
+  type?: string;
+  properties?: Record<string, { type?: string; description?: string }>;
+  required?: string[];
+  [key: string]: unknown;
+}
+
+// The SDK-registered tool row (§10/§16) — distinct from `Tool`, which is
+// the older in-code demo-tool shape used by the Agent builder's tool
+// picker. A ProjectTool is created only by the SDK's WS registration.
+export interface ProjectTool {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+  outputExample?: unknown;
+  enabled: boolean;
+  latencyP50Ms?: number;
+  latencyP95Ms?: number;
+  lastStatus?: "success" | "error";
+  lastError?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ToolTestResult {
+  status: "success" | "error";
+  result?: unknown;
+  error?: string;
+  durationMs: number;
+}
+
 export interface AgentTool {
   toolId: string;
   toolName: string;

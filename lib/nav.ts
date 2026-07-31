@@ -1,9 +1,10 @@
 import {
-  LayoutDashboard,
+  Server,
+  Wrench,
   Bot,
   PlaySquare,
+  LayoutDashboard,
   ListTree,
-  KeyRound,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -15,12 +16,21 @@ export interface NavItem {
   description: string;
 }
 
+// Order and labels per PRD §7.2 — Backend is the new default landing page;
+// API Keys is intentionally not listed here (moved to Settings → Advanced,
+// §7.1) since there's no external caller of the public agent API yet.
 export const NAV_ITEMS: NavItem[] = [
   {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-    description: "Overview of your agents and runs",
+    label: "Backend",
+    href: "/backend",
+    icon: Server,
+    description: "Your connected backend and its live status",
+  },
+  {
+    label: "Tools",
+    href: "/tools",
+    icon: Wrench,
+    description: "Every tool your backend has registered",
   },
   {
     label: "Agents",
@@ -35,21 +45,21 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Chat with an agent and inspect tool calls",
   },
   {
-    label: "Executions",
+    label: "Overview",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+    description: "Analytics summary across agents and runs",
+  },
+  {
+    label: "Logs",
     href: "/executions",
     icon: ListTree,
     description: "History of every agent run",
   },
   {
-    label: "API Keys",
-    href: "/api-keys",
-    icon: KeyRound,
-    description: "Credentials for the public agent API",
-  },
-  {
     label: "Settings",
     href: "/settings",
     icon: Settings,
-    description: "Account and workspace settings",
+    description: "Account, workspace, and advanced settings",
   },
 ];

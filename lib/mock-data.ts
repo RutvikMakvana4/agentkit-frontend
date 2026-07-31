@@ -4,7 +4,9 @@ import type {
   Execution,
   Project,
   ProjectConnectionSnapshot,
+  ProjectTool,
   Tool,
+  ToolTestResult,
 } from "@/lib/types";
 
 const API_BASE_URL = (
@@ -198,8 +200,8 @@ const fallbackApiKeys: ApiKey[] = [
 
 let projectsState = clone(fallbackProjects);
 let agentsState = clone(fallbackAgents);
-let toolsState = clone(fallbackTools);
-let executionsState = clone(fallbackExecutions);
+const toolsState = clone(fallbackTools);
+const executionsState = clone(fallbackExecutions);
 let apiKeysState = clone(fallbackApiKeys);
 
 export async function getAgents(): Promise<Agent[]> {
@@ -415,4 +417,40 @@ export async function revokeApiKey(id: string): Promise<void> {
   } catch {
     apiKeysState = apiKeysState.filter((item) => item.id !== id);
   }
+}
+
+// --- Project tools (§10) -----------------------------------------------
+// No mock fallback for these three: the Tools page is the developer's real
+// control panel over their actual backend (§10.1), so silently returning
+// fake data on failure would be actively misleading rather than helpful.
+
+export async function getProjectTools(projectId: string): Promise<ProjectTool[]> {
+  try {
+    return await request<ProjectTool[]>(
+      `/tools/project/${encodeURIComponent(projectId)}`,
+    );
+  } catch {
+    return [];
+  }
+}
+
+export async function setToolEnabled(
+  toolId: string,
+  enabled: boolean,
+): Promise<ProjectTool> {
+  return request<ProjectTool>(
+    `/tools/${encodeURIComponent(toolId)}`,
+    jsonRequest("PATCH", { enabled }),
+  );
+}
+
+/** Fires a one-off invocation through the remote executor (§15) without a full agent/Playground session. */
+export async function testTool(
+  toolId: string,
+  args: Record<string, unknown>,
+): Promise<ToolTestResult> {
+  return request<ToolTestResult>(
+    `/tools/${encodeURIComponent(toolId)}/test`,
+    jsonRequest("POST", { arguments: args }),
+  );
 }

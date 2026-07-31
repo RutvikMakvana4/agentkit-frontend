@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, KeyRound, PlugZap, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Copy, KeyRound, PlugZap, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -262,6 +263,28 @@ agentkit.init({
 
 agentkit.connect();`}
           </pre>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Advanced</CardTitle>
+          <CardDescription>
+            Not needed until there&apos;s an external caller of the public agent API — kept here
+            rather than removed.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link
+            href="/api-keys"
+            className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm text-foreground hover:bg-accent/40"
+          >
+            <span className="flex items-center gap-2">
+              <KeyRound className="size-4 text-muted-foreground" />
+              API Keys
+            </span>
+            <ArrowRight className="size-3.5 text-muted-foreground" />
+          </Link>
         </CardContent>
       </Card>
     </div>
