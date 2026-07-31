@@ -64,95 +64,134 @@ export function PlaygroundView({ agents }: { agents: Agent[] }) {
       );
     }
 
-    for await (const event of simulateAgentRun(input, agent)) {
-      switch (event.type) {
-        case "agent_started":
-          upsertStep({ id: "received", label: "Message received", status: "done" });
-          upsertStep({ id: "started", label: "Agent started", status: "done" });
-          break;
+    try {
+      for await (const event of simulateAgentRun(input, agent)) {
+        switch (event.type) {
+          case "agent_started":
+            upsertStep({
+              id: "received",
+              label: "Message received",
+              status: "done",
+            });
+            upsertStep({
+              id: "started",
+              label: "Agent started",
+              status: "done",
+            });
+            break;
 
-        case "llm_started":
-          upsertStep({ id: "decision", label: "LLM deciding", status: "active" });
-          break;
+          case "llm_started":
+            upsertStep({
+              id: "decision",
+              label: "LLM deciding",
+              status: "active",
+            });
+            break;
 
-        case "tool_started":
-          upsertStep({ id: "decision", label: "LLM deciding", status: "done" });
-          upsertStep({
-            id: `tool:${event.name}`,
-            label: `${event.name}()`,
-            status: "active",
-            detail: JSON.stringify(event.arguments),
-          });
-          updateAssistant({
-            toolCalls: [
-              {
-                name: event.name,
-                arguments: event.arguments,
-                status: "running",
-              },
-            ],
-          });
-          break;
+          case "tool_started":
+            upsertStep({
+              id: "decision",
+              label: "LLM deciding",
+              status: "done",
+            });
+            upsertStep({
+              id: `tool:${event.name}`,
+              label: `${event.name}()`,
+              status: "active",
+              detail: JSON.stringify(event.arguments),
+            });
+            updateAssistant({
+              toolCalls: [
+                {
+                  name: event.name,
+                  arguments: event.arguments,
+                  status: "running",
+                },
+              ],
+            });
+            break;
 
-        case "tool_completed":
-          upsertStep({
-            id: `tool:${event.name}`,
-            label: `${event.name}()`,
-            status: "done",
-            detail: `${event.durationMs}ms`,
-          });
-          updateAssistant({
-            toolCalls: [
-              {
-                name: event.name,
-                arguments: {},
-                result: event.result,
-                durationMs: event.durationMs,
-                status: "success",
-              },
-            ],
-          });
-          break;
+          case "tool_completed":
+            upsertStep({
+              id: `tool:${event.name}`,
+              label: `${event.name}()`,
+              status: "done",
+              detail: `${event.durationMs}ms`,
+            });
+            updateAssistant({
+              toolCalls: [
+                {
+                  name: event.name,
+                  arguments: {},
+                  result: event.result,
+                  durationMs: event.durationMs,
+                  status: "success",
+                },
+              ],
+            });
+            break;
 
-        case "message_delta":
-          upsertStep({
-            id: "response",
-            label: "Generating response",
-            status: "active",
-          });
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId
-                ? { ...m, content: m.content + event.delta }
-                : m,
-            ),
-          );
-          break;
+          case "message_delta":
+            upsertStep({
+              id: "response",
+              label: "Generating response",
+              status: "active",
+            });
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: m.content + event.delta }
+                  : m,
+              ),
+            );
+            break;
 
-        case "llm_completed":
-          upsertStep({
-            id: "response",
-            label: "Generating response",
-            status: "done",
-          });
-          break;
+          case "llm_completed":
+            upsertStep({
+              id: "response",
+              label: "Generating response",
+              status: "done",
+            });
+            break;
 
-        case "agent_completed":
-          upsertStep({
-            id: "completed",
-            label: "Execution completed",
-            status: "done",
-          });
-          setSummary({
-            status: "success",
-            latencyMs: event.latencyMs,
-            tokens: event.tokens,
-            toolCallCount: event.toolCallCount,
-          });
-          updateAssistant({ isStreaming: false });
-          setIsRunning(false);
-          break;
+          case "agent_completed":
+            upsertStep({
+              id: "completed",
+              label: "Execution completed",
+              status: "done",
+            });
+            setSummary({
+              status: "success",
+              latencyMs: event.latencyMs,
+              tokens: event.tokens,
+              toolCallCount: event.toolCallCount,
+            });
+            break;
+
+          case "error":
+            upsertStep({ id: "error", label: event.message, status: "error" });
+            setSummary({
+              status: "error",
+              latencyMs: 0,
+              tokens: 0,
+              toolCallCount: 0,
+            });
+            break;
+        }
       }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Agent run failed";
+      upsertStep({ id: "error", label: message, status: "error" });
+      setSummary({
+        status: "error",
+        latencyMs: 0,
+        tokens: 0,
+        toolCallCount: 0,
+      });
+    } finally {
+      updateAssistant({ isStreaming: false });
+      setIsRunning(false);
     }
   }
 
@@ -168,7 +207,11 @@ export function PlaygroundView({ agents }: { agents: Agent[] }) {
     <div className="flex h-[calc(100dvh-3.5rem-3rem)] flex-col overflow-hidden rounded-xl border border-border lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col border-b border-border lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between border-b border-border p-3">
-          <AgentSelector agents={agents} value={agentId} onChange={setAgentId} />
+          <AgentSelector
+            agents={agents}
+            value={agentId}
+            onChange={setAgentId}
+          />
           <Button
             variant="outline"
             size="icon"
@@ -190,9 +233,7 @@ export function PlaygroundView({ agents }: { agents: Agent[] }) {
         }`}
       >
         <div className="border-b border-border p-3">
-          <p className="text-sm font-medium text-foreground">
-            Execution trace
-          </p>
+          <p className="text-sm font-medium text-foreground">Execution trace</p>
         </div>
         <ExecutionTrace steps={steps} summary={summary} />
       </div>

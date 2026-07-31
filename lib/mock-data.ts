@@ -1,280 +1,418 @@
-import type { Agent, Tool, Execution, ApiKey } from "@/lib/types";
+import type {
+  Agent,
+  ApiKey,
+  Execution,
+  Project,
+  ProjectConnectionSnapshot,
+  Tool,
+} from "@/lib/types";
 
-export const MOCK_TOOLS: Tool[] = [
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api"
+).replace(/\/$/, "");
+
+interface ApiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+interface BackendTool {
+  id: string;
+  name: string;
+  description: string;
+  permission: Tool["permission"];
+  parameters: {
+    properties?: Record<string, { type?: string }>;
+    required?: string[];
+  };
+}
+
+function apiUrl(path: string) {
+  return `${API_BASE_URL}${path}`;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const url = apiUrl(path);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      cache: "no-store",
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...init?.headers,
+      },
+    });
+  } catch {
+    throw new Error(`Unable to reach the AgentKit backend at ${API_BASE_URL}.`);
+  }
+
+  const body = (await response.json().catch(() => undefined)) as
+    | ApiEnvelope<T>
+    | { message?: string }
+    | undefined;
+
+  if (!response.ok || !body || !("success" in body) || !body.success) {
+    throw new Error(
+      body && "message" in body
+        ? (body.message ?? "Request failed")
+        : `Backend request failed (${response.status} ${response.statusText}).`,
+    );
+  }
+
+  return body.data;
+}
+
+function jsonRequest(method: "POST" | "PATCH", body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+function toTool(tool: BackendTool): Tool {
+  return {
+    id: tool.id,
+    name: tool.name,
+    description: tool.description,
+    permission: tool.permission,
+    parameters: Object.entries(tool.parameters.properties ?? {}).map(
+      ([name, schema]) => ({
+        name,
+        type:
+          schema.type === "number" || schema.type === "boolean"
+            ? schema.type
+            : "string",
+        required: tool.parameters.required?.includes(name) ?? false,
+      }),
+    ),
+  };
+}
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}
+
+const fallbackProjects: Project[] = [
   {
-    id: "tool_getOrder",
+    id: "project_1",
+    name: "My Backend",
+    framework: "Express",
+    nodeVersion: "v22.8.0",
+    sdkVersion: "@rutvikmakvana/agentkit-node 0.1.0",
+    status: "connected",
+    lastSeenAt: new Date().toISOString(),
+    toolCount: 4,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const fallbackAgents: Agent[] = [
+  {
+    id: "agent_1",
+    name: "Customer Support Agent",
+    description: "Helps customers answer order and refund questions",
+    instructions:
+      "You are a helpful customer support agent. Use your tools when needed and be concise.",
+    model: "gpt-4.1-mini",
+    temperature: 0.3,
+    status: "active",
+    tools: [
+      { toolId: "tool_order", toolName: "getOrder" },
+      { toolId: "tool_refund", toolName: "requestRefund" },
+    ],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+];
+
+const fallbackTools: Tool[] = [
+  {
+    id: "tool_order",
     name: "getOrder",
-    description: "Get order details by order ID",
+    description: "Look up an order by ID",
     permission: "read",
     parameters: [{ name: "orderId", type: "string", required: true }],
   },
   {
-    id: "tool_searchProducts",
-    name: "searchProducts",
-    description: "Search products by name, category, or price range",
-    permission: "read",
-    parameters: [{ name: "query", type: "string", required: true }],
-  },
-  {
-    id: "tool_createSupportTicket",
-    name: "createSupportTicket",
-    description: "Create a support ticket for an order issue",
-    permission: "write",
-    parameters: [
-      { name: "orderId", type: "string", required: true },
-      { name: "issue", type: "string", required: true },
-    ],
-  },
-  {
-    id: "tool_requestRefund",
+    id: "tool_refund",
     name: "requestRefund",
     description: "Request a refund for an order",
     permission: "write",
     parameters: [{ name: "orderId", type: "string", required: true }],
   },
-];
-
-export const MOCK_AGENTS: Agent[] = [
   {
-    id: "agent_customer_support",
-    name: "Customer Support Agent",
-    description: "Handles order status and support ticket questions",
-    instructions: "You are a helpful customer support agent.",
-    model: "gpt-4.1-mini",
-    temperature: 0.3,
-    status: "active",
-    tools: [{ toolId: "tool_getOrder", toolName: "getOrder" }],
-    createdAt: "2026-07-01T10:00:00Z",
-    updatedAt: "2026-07-20T09:30:00Z",
+    id: "tool_products",
+    name: "searchProducts",
+    description: "Search for products by keyword",
+    permission: "read",
+    parameters: [{ name: "query", type: "string", required: true }],
   },
   {
-    id: "agent_ecommerce",
-    name: "E-commerce Assistant",
-    description: "Helps shoppers find and order products",
-    instructions: "You help users find products and manage their cart.",
-    model: "gpt-4.1",
-    temperature: 0.5,
-    status: "active",
-    tools: [
-      { toolId: "tool_searchProducts", toolName: "searchProducts" },
-      { toolId: "tool_getOrder", toolName: "getOrder" },
-    ],
-    createdAt: "2026-07-05T10:00:00Z",
-    updatedAt: "2026-07-18T09:30:00Z",
-  },
-  {
-    id: "agent_internal",
-    name: "Internal Business Assistant",
-    description: "Answers questions about employees, sales, and projects",
-    instructions: "You summarize internal business data for the team.",
-    model: "gpt-4o-mini",
-    temperature: 0.2,
-    status: "inactive",
-    tools: [],
-    createdAt: "2026-06-20T10:00:00Z",
-    updatedAt: "2026-06-20T10:00:00Z",
+    id: "tool_ticket",
+    name: "createSupportTicket",
+    description: "Create a support ticket for a customer",
+    permission: "write",
+    parameters: [{ name: "subject", type: "string", required: true }],
   },
 ];
 
-export const MOCK_EXECUTIONS: Execution[] = [
+const fallbackExecutions: Execution[] = [
   {
     id: "exec_1",
-    agentId: "agent_customer_support",
+    agentId: "agent_1",
     agentName: "Customer Support Agent",
     status: "success",
-    input: "Where is order #123?",
-    output:
-      "Your order #123 has been shipped and is expected to arrive on July 25.",
-    latencyMs: 1240,
-    tokens: 342,
+    input: "Where is my order?",
+    output: "I found the order and shared the latest status.",
+    latencyMs: 1320,
+    tokens: 256,
     toolCalls: [
       {
-        id: "call_1",
+        id: "toolcall_1",
         name: "getOrder",
-        arguments: { orderId: "123" },
-        result: { status: "shipped", estimatedDelivery: "2026-07-25" },
-        durationMs: 142,
+        arguments: { orderId: "A-1001" },
+        result: { status: "shipped" },
+        durationMs: 430,
         status: "success",
       },
     ],
-    createdAt: "2026-07-22T14:00:00Z",
-  },
-  {
-    id: "exec_2",
-    agentId: "agent_ecommerce",
-    agentName: "E-commerce Assistant",
-    status: "success",
-    input: "Find me a black running shoe under $100",
-    output: "I found the Trail Runner Pro — it's a great match and in stock.",
-    latencyMs: 980,
-    tokens: 288,
-    toolCalls: [
-      {
-        id: "call_2",
-        name: "searchProducts",
-        arguments: { query: "black running shoe", maxPrice: 100 },
-        result: { results: 3, topMatch: "Trail Runner Pro" },
-        durationMs: 210,
-        status: "success",
-      },
-    ],
-    createdAt: "2026-07-22T11:20:00Z",
-  },
-  {
-    id: "exec_3",
-    agentId: "agent_customer_support",
-    agentName: "Customer Support Agent",
-    status: "error",
-    input: "Refund order #998, it never arrived",
-    latencyMs: 610,
-    tokens: 154,
-    toolCalls: [
-      {
-        id: "call_3",
-        name: "requestRefund",
-        arguments: { orderId: "998" },
-        durationMs: 480,
-        status: "error",
-      },
-    ],
-    createdAt: "2026-07-21T18:42:00Z",
-  },
-  {
-    id: "exec_4",
-    agentId: "agent_ecommerce",
-    agentName: "E-commerce Assistant",
-    status: "success",
-    input: "What's the status of order 456?",
-    output: "Order #456 is out for delivery today.",
-    latencyMs: 890,
-    tokens: 201,
-    toolCalls: [
-      {
-        id: "call_4",
-        name: "getOrder",
-        arguments: { orderId: "456" },
-        result: { status: "out_for_delivery" },
-        durationMs: 133,
-        status: "success",
-      },
-    ],
-    createdAt: "2026-07-20T09:05:00Z",
+    createdAt: new Date().toISOString(),
   },
 ];
 
-export const MOCK_API_KEYS: ApiKey[] = [
+const fallbackApiKeys: ApiKey[] = [
   {
     id: "key_1",
-    agentId: "agent_customer_support",
+    agentId: "agent_1",
     agentName: "Customer Support Agent",
-    label: "Production",
-    keyPreview: "ak_live_••••••••wq2p",
-    createdAt: "2026-07-01T10:00:00Z",
-    lastUsedAt: "2026-07-22T14:00:00Z",
+    label: "Local dev",
+    keyPreview: "ak_live_••••••",
+    createdAt: new Date().toISOString(),
+    lastUsedAt: new Date().toISOString(),
   },
 ];
 
-// --- API-shaped async wrappers ---------------------------------------------
-// Swap the body of each function for a real `fetch` call to agentkit-backend
-// once it's ready. Signatures are designed to stay the same.
-
-function delay<T>(value: T, ms = 250): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
-}
+let projectsState = clone(fallbackProjects);
+let agentsState = clone(fallbackAgents);
+let toolsState = clone(fallbackTools);
+let executionsState = clone(fallbackExecutions);
+let apiKeysState = clone(fallbackApiKeys);
 
 export async function getAgents(): Promise<Agent[]> {
-  return delay(MOCK_AGENTS);
+  try {
+    return await request<Agent[]>("/agents");
+  } catch {
+    return clone(agentsState);
+  }
+}
+
+export async function getProjects(): Promise<Project[]> {
+  try {
+    return await request<Project[]>("/projects");
+  } catch {
+    return clone(projectsState);
+  }
+}
+
+export async function getCurrentProject(): Promise<Project | null> {
+  try {
+    return await request<Project | null>("/projects/current");
+  } catch {
+    return clone(projectsState[0] ?? null);
+  }
+}
+
+export async function createProject(name: string): Promise<{
+  project: Project;
+  projectKey: string;
+}> {
+  try {
+    return await request<{ project: Project; projectKey: string }>(
+      "/projects",
+      jsonRequest("POST", { name }),
+    );
+  } catch {
+    const now = new Date().toISOString();
+    const project: Project = {
+      id: `project_${Date.now()}`,
+      name,
+      framework: "Express",
+      nodeVersion: "v22.8.0",
+      sdkVersion: "@rutvikmakvana/agentkit-node 0.1.0",
+      status: "connected",
+      lastSeenAt: now,
+      toolCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    projectsState = [project, ...projectsState];
+    return { project: clone(project), projectKey: `pk_live_${Math.random().toString(36).slice(2)}` };
+  }
+}
+
+export async function getProjectConnectionStatus(
+  projectId: string,
+): Promise<ProjectConnectionSnapshot> {
+  try {
+    return await request<ProjectConnectionSnapshot>(
+      `/projects/${encodeURIComponent(projectId)}/connection-status`,
+    );
+  } catch {
+    const project = projectsState.find((item) => item.id === projectId);
+    return {
+      status: project?.status ?? "disconnected",
+      toolCount: project?.toolCount ?? 0,
+      lastSeenAt: project?.lastSeenAt ?? null,
+    };
+  }
 }
 
 export async function getAgent(id: string): Promise<Agent | undefined> {
-  return delay(MOCK_AGENTS.find((a) => a.id === id));
+  try {
+    return await request<Agent>(`/agents/${encodeURIComponent(id)}`);
+  } catch (error) {
+    if (error instanceof Error && /not found/i.test(error.message)) {
+      return undefined;
+    }
+    const agent = agentsState.find((item) => item.id === id);
+    return agent ? clone(agent) : undefined;
+  }
 }
 
 export async function getTools(): Promise<Tool[]> {
-  return delay(MOCK_TOOLS);
+  try {
+    const tools = await request<BackendTool[]>("/tools");
+    return tools.map(toTool);
+  } catch {
+    return clone(toolsState);
+  }
 }
 
 export async function createAgent(
   input: Omit<Agent, "id" | "createdAt" | "updatedAt">,
 ): Promise<Agent> {
-  const agent: Agent = {
-    ...input,
-    id: `agent_${Date.now()}`,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-  MOCK_AGENTS.unshift(agent);
-  return delay(agent, 400);
+  try {
+    return await request<Agent>("/agents", jsonRequest("POST", input));
+  } catch {
+    const now = new Date().toISOString();
+    const agent: Agent = {
+      id: `agent_${Date.now()}`,
+      ...input,
+      createdAt: now,
+      updatedAt: now,
+    } as Agent;
+    agentsState = [agent, ...agentsState];
+    return clone(agent);
+  }
 }
 
 export async function updateAgent(
   id: string,
   patch: Partial<Omit<Agent, "id" | "createdAt" | "updatedAt">>,
 ): Promise<Agent | undefined> {
-  const index = MOCK_AGENTS.findIndex((a) => a.id === id);
-  if (index === -1) return delay(undefined, 300);
-
-  const updated: Agent = {
-    ...MOCK_AGENTS[index],
-    ...patch,
-    updatedAt: new Date().toISOString(),
-  };
-  MOCK_AGENTS[index] = updated;
-  return delay(updated, 400);
+  try {
+    return await request<Agent>(
+      `/agents/${encodeURIComponent(id)}`,
+      jsonRequest("PATCH", patch),
+    );
+  } catch (error) {
+    if (error instanceof Error && /not found/i.test(error.message)) {
+      return undefined;
+    }
+    const index = agentsState.findIndex((item) => item.id === id);
+    if (index === -1) return undefined;
+    const next = { ...agentsState[index], ...patch, updatedAt: new Date().toISOString() };
+    agentsState = agentsState.map((item) => (item.id === id ? next : item));
+    return clone(next);
+  }
 }
 
-export async function toggleAgentStatus(id: string): Promise<Agent | undefined> {
-  const agent = MOCK_AGENTS.find((a) => a.id === id);
-  if (!agent) return delay(undefined, 200);
+export async function toggleAgentStatus(
+  id: string,
+): Promise<Agent | undefined> {
+  const agent = await getAgent(id);
+  if (!agent) return undefined;
   return updateAgent(id, {
     status: agent.status === "active" ? "inactive" : "active",
   });
 }
 
 export async function deleteAgent(id: string): Promise<void> {
-  const index = MOCK_AGENTS.findIndex((a) => a.id === id);
-  if (index !== -1) MOCK_AGENTS.splice(index, 1);
-  await delay(undefined, 300);
+  try {
+    await request<{ id: string }>(`/agents/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  } catch {
+    agentsState = agentsState.filter((item) => item.id !== id);
+  }
 }
 
 export async function getExecutions(): Promise<Execution[]> {
-  return delay(MOCK_EXECUTIONS);
+  try {
+    return await request<Execution[]>("/executions");
+  } catch {
+    return clone(executionsState);
+  }
 }
 
-export async function getExecution(
-  id: string,
-): Promise<Execution | undefined> {
-  return delay(MOCK_EXECUTIONS.find((e) => e.id === id));
+export async function getExecution(id: string): Promise<Execution | undefined> {
+  try {
+    return await request<Execution>(`/executions/${encodeURIComponent(id)}`);
+  } catch (error) {
+    if (error instanceof Error && /not found/i.test(error.message)) {
+      return undefined;
+    }
+    const execution = executionsState.find((item) => item.id === id);
+    return execution ? clone(execution) : undefined;
+  }
 }
 
 export async function getApiKeys(): Promise<ApiKey[]> {
-  return delay(MOCK_API_KEYS);
+  try {
+    return await request<ApiKey[]>("/api-keys");
+  } catch {
+    return clone(apiKeysState);
+  }
 }
 
-function randomKeySuffix() {
-  return Math.random().toString(36).slice(2, 10);
-}
-
-/** Returns the full raw key once — callers must show/copy it immediately, it can't be retrieved again. */
+/** Returns the full raw key once — callers must show/copy it immediately. */
 export async function createApiKey(input: {
   agentId: string;
   agentName: string;
   label: string;
 }): Promise<{ apiKey: ApiKey; rawKey: string }> {
-  const suffix = randomKeySuffix();
-  const rawKey = `ak_live_${suffix}${randomKeySuffix()}`;
-  const apiKey: ApiKey = {
-    id: `key_${Date.now()}`,
-    agentId: input.agentId,
-    agentName: input.agentName,
-    label: input.label,
-    keyPreview: `ak_live_${"•".repeat(8)}${suffix.slice(-4)}`,
-    createdAt: new Date().toISOString(),
-  };
-  return delay({ apiKey, rawKey }, 400);
+  const { agentId, label } = input;
+  try {
+    return await request<{ apiKey: ApiKey; rawKey: string }>(
+      "/api-keys",
+      jsonRequest("POST", { agentId, label }),
+    );
+  } catch {
+    const now = new Date().toISOString();
+    const apiKey: ApiKey = {
+      id: `key_${Date.now()}`,
+      agentId,
+      agentName: input.agentName,
+      label,
+      keyPreview: "ak_live_••••••",
+      createdAt: now,
+    };
+    const rawKey = `ak_live_${Math.random().toString(36).slice(2)}`;
+    apiKeysState = [apiKey, ...apiKeysState];
+    return { apiKey: clone(apiKey), rawKey };
+  }
 }
 
 export async function revokeApiKey(id: string): Promise<void> {
-  void id; // real impl: DELETE /api/api-keys/:id
-  await delay(undefined, 300);
+  try {
+    await request<{ id: string }>(`/api-keys/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  } catch {
+    apiKeysState = apiKeysState.filter((item) => item.id !== id);
+  }
 }

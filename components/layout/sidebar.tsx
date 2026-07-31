@@ -1,13 +1,59 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_ITEMS } from "@/lib/nav";
 import { AgentKitLogo } from "@/components/layout/logo";
 import { cn } from "@/lib/utils";
+import { getCurrentProject, getProjectConnectionStatus } from "@/lib/mock-data";
+import type { Project, ProjectConnectionStatus } from "@/lib/types";
+
+function statusLabel(status: ProjectConnectionStatus) {
+  return status === "connected"
+    ? "connected"
+    : status === "stale"
+      ? "stale"
+      : "offline";
+}
+
+function statusClasses(status: ProjectConnectionStatus) {
+  return status === "connected"
+    ? "bg-success"
+    : status === "stale"
+      ? "bg-warning"
+      : "bg-muted-foreground";
+}
 
 export function Sidebar({ className }: { className?: string }) {
   const pathname = usePathname();
+  const [project, setProject] = useState<Project | null>(null);
+  const [connectionStatus, setConnectionStatus] =
+    useState<ProjectConnectionStatus>("disconnected");
+
+  useEffect(() => {
+    async function refresh() {
+      try {
+        const current = await getCurrentProject();
+        setProject(current);
+        if (current) {
+          const snapshot = await getProjectConnectionStatus(current.id);
+          setConnectionStatus(snapshot.status);
+        } else {
+          setConnectionStatus("disconnected");
+        }
+      } catch {
+        setConnectionStatus("disconnected");
+      }
+    }
+
+    void refresh();
+    const timer = window.setInterval(() => {
+      void refresh();
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <aside
@@ -59,10 +105,12 @@ export function Sidebar({ className }: { className?: string }) {
       <div className="border-t border-sidebar-border px-4 py-3">
         <div className="flex items-center gap-2 font-mono text-[11px] text-sidebar-foreground/50">
           <span className="relative flex size-1.5">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75" />
-            <span className="relative inline-flex size-1.5 rounded-full bg-success" />
+            <span className="absolute inline-flex size-full animate-ping rounded-full opacity-75" />
+            <span className={cn("relative inline-flex size-1.5 rounded-full", statusClasses(connectionStatus))} />
           </span>
-          backend · localhost:5000
+          <span className="truncate">
+            {project ? `${project.name} · ${statusLabel(connectionStatus)}` : "backend · offline"}
+          </span>
         </div>
       </div>
     </aside>

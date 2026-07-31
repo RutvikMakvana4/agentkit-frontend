@@ -1,5 +1,26 @@
 export type AgentStatus = "active" | "inactive";
 
+export type ProjectConnectionStatus = "connected" | "stale" | "disconnected";
+
+export interface Project {
+  id: string;
+  name: string;
+  framework?: string | null;
+  nodeVersion?: string | null;
+  sdkVersion?: string | null;
+  status: ProjectConnectionStatus;
+  lastSeenAt?: string | null;
+  toolCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectConnectionSnapshot {
+  status: ProjectConnectionStatus;
+  toolCount: number;
+  lastSeenAt?: string | null;
+}
+
 export interface AgentTool {
   toolId: string;
   toolName: string;

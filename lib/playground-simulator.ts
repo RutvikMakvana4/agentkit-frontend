@@ -17,102 +17,81 @@ export type AgentEvent =
       latencyMs: number;
       tokens: number;
       toolCallCount: number;
-    };
+    }
+  | { type: "error"; message: string };
 
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api"
+).replace(/\/$/, "");
+
+function parseSseFrame(frame: string): AgentEvent | undefined {
+  const lines = frame.split("\n");
+  const eventName = lines
+    .find((line) => line.startsWith("event:"))
+    ?.slice(6)
+    .trim();
+  const data = lines
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trimStart())
+    .join("\n");
+
+  if (!data || eventName === "conversation_started") return undefined;
+
+  const event = JSON.parse(data) as { type?: string };
+  if (event.type === "conversation_started") return undefined;
+  return event as AgentEvent;
 }
 
-const MOCK_TOOL_RESULTS: Record<string, unknown> = {
-  getOrder: { status: "shipped", estimatedDelivery: "2026-07-25" },
-  searchProducts: { results: 3, topMatch: "Trail Runner Pro" },
-  createSupportTicket: { ticketId: "TCK-4821", status: "open" },
-  requestRefund: { refundId: "RF-1092", status: "pending_approval" },
-};
-
-function pickTool(input: string, agent: Agent) {
-  if (agent.tools.length === 0) return undefined;
-  const lower = input.toLowerCase();
-  const byKeyword = agent.tools.find((t) =>
-    lower.includes(t.toolName.replace(/([A-Z])/g, " $1").toLowerCase().split(" ")[0]),
-  );
-  if (/order|refund|ticket|product/.test(lower)) {
-    return byKeyword ?? agent.tools[0];
-  }
-  return undefined;
-}
-
-function finalReplyFor(input: string, toolName?: string) {
-  if (toolName === "getOrder") {
-    return "Your order has been shipped and is expected to arrive on July 25.";
-  }
-  if (toolName === "searchProducts") {
-    return "I found a few matches — the Trail Runner Pro looks like the best fit.";
-  }
-  if (toolName === "createSupportTicket") {
-    return "I've opened a support ticket for this — you'll hear back shortly.";
-  }
-  if (toolName === "requestRefund") {
-    return "Your refund request has been submitted and is pending approval.";
-  }
-  return `Got it — here's what I can tell you about "${input.slice(0, 60)}".`;
-}
-
-/**
- * Yields events over time the same way a real SSE stream from
- * `GET /api/agents/:id/chat/stream` would. Replace the body with a
- * `fetch` + `ReadableStream` reader against that endpoint later —
- * callers don't need to change.
- */
+/** Streams the backend's SSE trace for one playground message. */
 export async function* simulateAgentRun(
   input: string,
   agent: Agent,
 ): AsyncGenerator<AgentEvent> {
-  const start = Date.now();
+  const url = new URL(
+    `${API_BASE_URL}/agents/${encodeURIComponent(agent.id)}/chat/stream`,
+  );
+  url.searchParams.set("message", input);
 
-  yield { type: "agent_started" };
-  await wait(200);
-
-  yield { type: "llm_started" };
-  await wait(500);
-
-  const tool = pickTool(input, agent);
-  let toolCallCount = 0;
-
-  if (tool) {
-    yield {
-      type: "tool_started",
-      name: tool.toolName,
-      arguments: { orderId: input.match(/\d+/)?.[0] ?? "123" },
-    };
-    const toolStart = Date.now();
-    await wait(450);
-    const durationMs = Date.now() - toolStart;
-    toolCallCount += 1;
-
-    yield {
-      type: "tool_completed",
-      name: tool.toolName,
-      durationMs,
-      result: MOCK_TOOL_RESULTS[tool.toolName] ?? { ok: true },
-    };
-    await wait(200);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { Accept: "text/event-stream" },
+    });
+  } catch {
+    throw new Error(`Unable to reach the AgentKit backend at ${API_BASE_URL}.`);
   }
 
-  const reply = finalReplyFor(input, tool?.toolName);
-  const words = reply.split(" ");
-  for (const word of words) {
-    yield { type: "message_delta", delta: `${word} ` };
-    await wait(40);
+  if (!response.ok || !response.body) {
+    const error = (await response.json().catch(() => undefined)) as
+      | { message?: string }
+      | undefined;
+    throw new Error(
+      error?.message ??
+        `Unable to start the agent stream (${response.status} ${response.statusText}).`,
+    );
   }
 
-  yield { type: "llm_completed" };
-  await wait(100);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
 
-  yield {
-    type: "agent_completed",
-    latencyMs: Date.now() - start,
-    tokens: 120 + reply.length * 2,
-    toolCallCount,
-  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
+
+      let frameEnd = buffer.indexOf("\n\n");
+      while (frameEnd !== -1) {
+        const frame = buffer.slice(0, frameEnd);
+        buffer = buffer.slice(frameEnd + 2);
+        const event = parseSseFrame(frame);
+        if (event) yield event;
+        frameEnd = buffer.indexOf("\n\n");
+      }
+
+      if (done) break;
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
