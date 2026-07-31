@@ -12,7 +12,7 @@ import { StepTools } from "@/components/agents/builder/step-tools";
 import { StepReview } from "@/components/agents/builder/step-review";
 import { EMPTY_DRAFT, type AgentDraft } from "@/components/agents/builder/types";
 import { createAgent, updateAgent } from "@/lib/mock-data";
-import type { Tool } from "@/lib/types";
+import type { SelectableTool } from "@/lib/types";
 
 const STEPS: Step[] = [
   { key: "basics", label: "Basics" },
@@ -27,7 +27,7 @@ export function AgentBuilder({
   agentId,
   initialDraft,
 }: {
-  tools: Tool[];
+  tools: SelectableTool[];
   mode?: "create" | "edit";
   agentId?: string;
   initialDraft?: AgentDraft;
@@ -48,7 +48,7 @@ export function AgentBuilder({
   async function handleSubmit() {
     setIsSubmitting(true);
     const toolNames = tools
-      .filter((t) => draft.toolIds.includes(t.id))
+      .filter((t) => draft.toolIds.includes(t.id) && t.enabled)
       .map((t) => ({ toolId: t.id, toolName: t.name }));
 
     const payload = {

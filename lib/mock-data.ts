@@ -5,6 +5,7 @@ import type {
   Project,
   ProjectConnectionSnapshot,
   ProjectTool,
+  SelectableTool,
   Tool,
   ToolTestResult,
 } from "@/lib/types";
@@ -453,4 +454,41 @@ export async function testTool(
     `/tools/${encodeURIComponent(toolId)}/test`,
     jsonRequest("POST", { arguments: args }),
   );
+}
+
+/**
+ * What the Agent builder's tool step actually offers (§11): real tools
+ * from the connected project when there are any, otherwise the four
+ * built-in demo tools so the builder isn't empty on a fresh install. The
+ * backend's own validator (agent.service.ts) enforces this same rule
+ * server-side — this mirrors it client-side so invalid selections can't
+ * even be made in the first place.
+ */
+export async function getSelectableTools(): Promise<SelectableTool[]> {
+  try {
+    const project = await getCurrentProject();
+    if (project) {
+      const projectTools = await getProjectTools(project.id);
+      if (projectTools.length > 0) {
+        return projectTools.map((tool) => ({
+          id: tool.id,
+          name: tool.name,
+          description: tool.description,
+          source: "project" as const,
+          enabled: tool.enabled,
+        }));
+      }
+    }
+  } catch {
+    // fall through to demo tools below
+  }
+
+  const demoTools = await getTools();
+  return demoTools.map((tool) => ({
+    id: tool.id,
+    name: tool.name,
+    description: tool.description,
+    source: "demo" as const,
+    enabled: true,
+  }));
 }

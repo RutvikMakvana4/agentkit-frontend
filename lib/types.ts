@@ -54,6 +54,19 @@ export interface ToolTestResult {
   durationMs: number;
 }
 
+// What the Agent builder's tool picker actually renders (§11) — a tool is
+// either a built-in demo tool (works with no backend connected, powers the
+// Playground's "try it without connecting anything" mode) or a real tool
+// the SDK registered for the connected project. The builder shouldn't need
+// to know which is which beyond showing the badge.
+export interface SelectableTool {
+  id: string;
+  name: string;
+  description: string;
+  source: "project" | "demo";
+  enabled: boolean;
+}
+
 export interface AgentTool {
   toolId: string;
   toolName: string;

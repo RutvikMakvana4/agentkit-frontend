@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { Tool } from "@/lib/types";
+import type { SelectableTool } from "@/lib/types";
 import type { AgentDraft } from "@/components/agents/builder/types";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -16,7 +16,7 @@ export function StepReview({
   tools,
 }: {
   draft: AgentDraft;
-  tools: Tool[];
+  tools: SelectableTool[];
 }) {
   const selectedTools = tools.filter((t) => draft.toolIds.includes(t.id));
 
